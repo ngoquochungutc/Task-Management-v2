@@ -1,0 +1,22 @@
+{
+  "name": "task-management",
+  "version": "3.0.0",
+  "description": "Hệ thống Quản lý Công việc - Phòng KHTH Bệnh viện Sản Nhi Quảng Ninh",
+  "main": "server.js",
+  "scripts": {
+    "start": "node api/index.js",
+    "dev": "node api/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.14",
+    "pg": "^8.22.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "private": true
+}

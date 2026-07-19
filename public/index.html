@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QUẢN LÝ CÔNG VIỆC - PHÒNG KHTH BỆNH VIỆN SẢN NHI QUẢNG NINH</title>
+    <meta name="description" content="Hệ thống Dashboard trực quan giúp trưởng phòng theo dõi, giám sát và quản lý các công việc của phòng ban tự động cập nhật từ Google Sheets.">
+    <!-- Google Font link (Plus Jakarta Sans) is imported in style.css -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <i data-lucide="layout-dashboard"></i>
+            <span class="logo-text">MANAGER DASHBOARD</span>
+        </div>
+        <ul class="nav-list">
+            <li>
+                <a href="#" class="nav-item active" data-tab="dashboard" id="nav-dashboard">
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Bảng điều khiển</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-tab="kanban" id="nav-kanban">
+                    <i data-lucide="kanban"></i>
+                    <span>Bảng Kanban</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-tab="table" id="nav-table">
+                    <i data-lucide="list-todo"></i>
+                    <span>Danh sách công việc</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-tab="timeline" id="nav-timeline">
+                    <i data-lucide="calendar-range"></i>
+                    <span>Dòng thời gian</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-tab="settings" id="nav-settings">
+                    <i data-lucide="settings"></i>
+                    <span>Cấu hình kết nối</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <button class="theme-toggle-btn" id="theme-toggle-btn" aria-label="Toggle dark/light theme">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i id="theme-icon" data-lucide="moon"></i>
+                    <span id="theme-text">Giao diện Tối</span>
+                </div>
+                <i data-lucide="chevron-right" style="font-size:12px;"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+        
+        <!-- App Header -->
+        <header class="app-header">
+            <div class="header-title-section">
+                <h1 id="app-title">QUẢN LÝ CÔNG VIỆC - PHÒNG KHTH BỆNH VIỆN SẢN NHI QUẢNG NINH</h1>
+                <p id="app-subtitle">Theo dõi tiến độ, phân công việc, chỉ đạo và báo cáo từ Google Sheets</p>
+            </div>
+            
+            <div class="header-actions">
+                <div class="sync-status">
+                    <span class="sync-dot" id="sync-dot"></span>
+                    <span id="sync-status-text">Đang kết nối cơ sở dữ liệu...</span>
+                </div>
+                <button class="btn btn-secondary btn-icon" id="btn-refresh" title="Tải lại dữ liệu" aria-label="Refresh data">
+                    <i data-lucide="refresh-cw"></i>
+                </button>
+                <button class="btn btn-primary" id="btn-login-trigger" style="height: 38px; padding: 0 16px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                    <i data-lucide="lock" style="width: 14px; height: 14px;"></i>
+                    <span id="login-btn-text">Đăng nhập</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Filters & Search Bar (Visible on all views except settings) -->
+        <div class="filters-container" id="filters-container-bar">
+            <div class="filters-bar">
+                <div class="search-input-wrapper">
+                    <i data-lucide="search"></i>
+                    <input type="text" id="filter-search" class="search-input" placeholder="Tìm tên công việc, trích yếu, chỉ đạo, người chủ trì...">
+                </div>
+                <select id="filter-status" class="select-input" aria-label="Filter by Status">
+                    <option value="all">Tất cả Trạng thái</option>
+                    <option value="Đang thực hiện">Đang thực hiện</option>
+                    <option value="Hoàn thành">Hoàn thành</option>
+                    <option value="Quá hạn">Quá hạn</option>
+                </select>
+                
+                <select id="filter-priority" class="select-input" aria-label="Filter by Priority">
+                    <option value="all">Tất cả Độ ưu tiên</option>
+                    <option value="Khẩn">Khẩn</option>
+                    <option value="Thường">Thường</option>
+                </select>
+
+                <select id="filter-assignee" class="select-input" aria-label="Filter by Lead">
+                    <option value="all">Tất cả Người chủ trì</option>
+                    <!-- Dynamic Options -->
+                </select>
+
+                <select id="filter-timeframe" class="select-input" aria-label="Filter by Due date">
+                    <option value="all">Tất cả Mốc thời hạn</option>
+                    <option value="overdue">Quá hạn thực hiện</option>
+                    <option value="today">Hết hạn hôm nay</option>
+                    <option value="week">Hạn trong 7 ngày</option>
+                    <option value="month">Hạn trong tháng này</option>
+                </select>
+
+                <button class="btn btn-secondary" id="btn-clear-filters" title="Xóa tất cả bộ lọc">
+                    <i data-lucide="filter-x"></i>
+                    <span>Xóa lọc</span>
+                </button>
+                <button class="btn btn-success" id="btn-add-task" title="Thêm công việc mới">
+                    <i data-lucide="plus"></i>
+                    <span>Thêm công việc</span>
+                </button>
+            </div>
+            <!-- Filter Badges Row -->
+            <div class="filter-badge-row" id="filter-badge-row"></div>
+        </div>
+
+        <!-- KPI summary counters (Displayed on Dashboard / Kanban / Table / Timeline) -->
+        <section class="kpi-grid" id="kpi-summary-section">
+            <div class="kpi-card">
+                <div class="kpi-info">
+                    <h3>Tổng Nhiệm Vụ</h3>
+                    <div class="kpi-value" id="kpi-total-val">0</div>
+                    <div class="kpi-subtext">Đầu việc trong danh mục</div>
+                </div>
+                <div class="kpi-icon-box blue">
+                    <i data-lucide="briefcase"></i>
+                </div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="kpi-info">
+                    <h3>Đang Thực Hiện</h3>
+                    <div class="kpi-value" id="kpi-inprogress-val">0</div>
+                    <div class="kpi-subtext">Công việc đang triển khai</div>
+                </div>
+                <div class="kpi-icon-box yellow">
+                    <i data-lucide="clock"></i>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-info">
+                    <h3>Đã Hoàn Thành</h3>
+                    <div class="kpi-value" id="kpi-completed-val">0</div>
+                    <div class="kpi-subtext">Công việc đã kết thúc</div>
+                </div>
+                <div class="kpi-icon-box green">
+                    <i data-lucide="check-circle-2"></i>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-info">
+                    <h3>Quá Hạn Chót</h3>
+                    <div class="kpi-value" id="kpi-overdue-val">0</div>
+                    <div class="kpi-subtext">Chưa xong khi quá ngày hạn</div>
+                </div>
+                <div class="kpi-icon-box red">
+                    <i data-lucide="alert-triangle"></i>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-info">
+                    <h3>Tỷ Lệ Hoàn Thành</h3>
+                    <div class="kpi-value" id="kpi-rate-val">0%</div>
+                    <div class="kpi-subtext">Đầu việc đã hoàn tất</div>
+                </div>
+                <div class="kpi-icon-box green">
+                    <i data-lucide="percent"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loader overlay inside tabs -->
+        <div class="loader-container" id="global-loader" style="display: none;">
+            <div class="loader"></div>
+            <p>Đang tải dữ liệu từ Google Sheets...</p>
+        </div>
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <main class="tab-section active" id="tab-dashboard">
+            <div class="tab-section-content">
+                <div class="dashboard-charts-row">
+                    <!-- Column Chart (Tasks by Assignee / Status) -->
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h2>Phân bổ nhiệm vụ theo người phụ trách & trạng thái</h2>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="chart-assignee"></canvas>
+                        </div>
+                    </div>
+                    <!-- Doughnut Chart (Task Statuses) -->
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h2>Tình Trạng Thực Hiện</h2>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="chart-status"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="charts-secondary-grid">
+                    <!-- Pie Chart (Task Priorities) -->
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h2>Phân Nhóm Theo Mức Độ Ưu Tiên</h2>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="chart-priority"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick tips info panel -->
+                    <div class="chart-card" style="justify-content: center; gap: 16px;">
+                        <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Hướng dẫn Chỉ đạo Công việc</h2>
+                        <div class="info-item">
+                            <i data-lucide="check-circle" style="color: var(--status-completed)"></i>
+                            <span>Thường xuyên kiểm tra danh mục <strong>Quá Hạn Chót</strong> để nhắc nhở phụ trách khoa phòng.</span>
+                        </div>
+                        <div class="info-item">
+                            <i data-lucide="users" style="color: var(--primary)"></i>
+                            <span>Sử dụng bộ lọc <strong>Người phụ trách</strong> để xem khối lượng công việc của từng nhân sự.</span>
+                        </div>
+                        <div class="info-item">
+                            <i data-lucide="refresh-cw" style="color: var(--status-inprogress)"></i>
+                            <span>Công việc sẽ tự động đồng bộ ngầm khi bạn bật <strong>Tự động đồng bộ</strong> trong tab cấu hình.</span>
+                        </div>
+                        <div class="info-item">
+                            <i data-lucide="alert-circle" style="color: var(--status-failed)"></i>
+                            <span>Nhấn vào bất kỳ đầu việc nào trên giao diện Bảng Kanban, Danh sách hay Dòng thời gian để xem chỉ đạo đầy đủ.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== TAB 2: KANBAN ==================== -->
+        <main class="tab-section" id="tab-kanban">
+            <div class="tab-section-content">
+                <div class="kanban-board">
+                    <!-- Column: In Progress -->
+                    <div class="kanban-column">
+                        <div class="kanban-column-header">
+                            <div class="kanban-title">
+                                <span class="column-indicator inprogress"></span>
+                                <span>Đang Thực Hiện</span>
+                            </div>
+                            <span class="kanban-count" id="count-inprogress">0</span>
+                        </div>
+                        <div class="kanban-cards-container" id="kanban-inprogress"></div>
+                    </div>
+
+                    <!-- Column: Completed -->
+                    <div class="kanban-column">
+                        <div class="kanban-column-header">
+                            <div class="kanban-title">
+                                <span class="column-indicator completed"></span>
+                                <span>Hoàn Thành</span>
+                            </div>
+                            <span class="kanban-count" id="count-completed">0</span>
+                        </div>
+                        <div class="kanban-cards-container" id="kanban-completed"></div>
+                    </div>
+
+                    <!-- Column: Overdue -->
+                    <div class="kanban-column">
+                        <div class="kanban-column-header">
+                            <div class="kanban-title">
+                                <span class="column-indicator failed"></span>
+                                <span>Quá Hạn</span>
+                            </div>
+                            <span class="kanban-count" id="count-failed">0</span>
+                        </div>
+                        <div class="kanban-cards-container" id="kanban-failed"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== TAB 3: TABLE / LIST ==================== -->
+        <main class="tab-section" id="tab-table">
+            <div class="tab-section-content">
+                <div class="table-card">
+                    <div class="table-responsive">
+                        <table class="task-table" id="task-data-table">
+                            <thead>
+                                <tr>
+                                    <th>STT</th>
+                                    <th>Dự án / Nhiệm vụ</th>
+                                    <th>Trích yếu nội dung</th>
+                                    <th>Trạng thái</th>
+                                    <th>Độ ưu tiên</th>
+                                    <th>Ngày giao</th>
+                                    <th>Ngày hết hạn</th>
+                                    <th>Thời gian còn lại</th>
+                                    <th style="text-align: center; width: 60px;">Hành động</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body">
+                                <!-- Dynamic Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Pagination Controls -->
+                    <div class="pagination-container">
+                        <div class="pagination-info" id="pagination-info">Hiển thị 0 - 0 của 0 nhiệm vụ</div>
+                        <div class="pagination-controls">
+                            <button class="btn btn-secondary" id="btn-prev-page" disabled>Trước</button>
+                            <button class="btn btn-secondary" id="btn-next-page" disabled>Sau</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== TAB 4: TIMELINE ==================== -->
+        <main class="tab-section" id="tab-timeline">
+            <div class="tab-section-content">
+                <div class="timeline-card">
+                    <!-- Timeline Month scale header -->
+                    <div class="timeline-months-header">
+                        <div></div> <!-- empty corner space matches tasks info column -->
+                        <div class="timeline-months-grid" id="timeline-months">
+                            <!-- Dynamic Month Columns -->
+                        </div>
+                    </div>
+                    <!-- Timeline task items list -->
+                    <div class="timeline-list" id="timeline-container">
+                        <!-- Dynamic items -->
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== TAB 5: SETTINGS ==================== -->
+        <main class="tab-section" id="tab-settings">
+            <!-- Non-admin state notice -->
+            <div class="blank-state" id="settings-lock-notice" style="padding: 40px; text-align: center; display: flex; flex-direction: column; align-items: center;">
+                <i data-lucide="lock" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 16px;"></i>
+                <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Cài đặt bị khóa</h3>
+                <p style="color: var(--text-secondary); max-width: 450px; margin: 0 auto 20px auto;">Bạn cần đăng nhập bằng tài khoản quản trị viên để xem và thay đổi cấu hình tài khoản, thông báo email và máy chủ SMTP.</p>
+                <button class="btn btn-primary" type="button" onclick="document.getElementById('btn-login-trigger').click()">Đăng nhập quản trị</button>
+            </div>
+
+            <!-- Admin-only settings panel -->
+            <div class="settings-grid" id="settings-admin-panel" style="display: none;">
+                <!-- Settings Form -->
+                <div class="settings-card">
+                    <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 24px;">Cấu hình Tài khoản & Cảnh báo</h2>
+                    <form id="settings-form">
+                        <div class="settings-group">
+                            <label for="setting-admin-email" class="settings-label">Email quản trị viên</label>
+                            <div class="settings-description">Nhận email thông báo tự động khi các công việc sắp đến ngày hết hạn.</div>
+                            <input type="email" id="setting-admin-email" class="text-input" required placeholder="admin@example.com">
+                        </div>
+
+                        <div class="settings-group" style="padding-top: 16px; border-top: 1px solid var(--border-color);">
+                            <label for="setting-reminder-days" class="settings-label">Thời gian nhắc nhở trước hạn</label>
+                            <div class="settings-description">Số ngày trước khi công việc hết hạn để gửi email thông báo (ví dụ: nhắc trước 3 ngày).</div>
+                            <input type="number" id="setting-reminder-days" class="text-input" min="1" max="30" value="3" required>
+                        </div>
+
+                        <div class="settings-group" style="padding-top: 16px; border-top: 1px solid var(--border-color);">
+                            <label for="setting-new-password" class="settings-label">Thay đổi mật khẩu quản trị mới (Tùy chọn)</label>
+                            <div class="settings-description">Để trống nếu bạn không muốn thay đổi mật khẩu đăng nhập hiện tại.</div>
+                            <input type="password" id="setting-new-password" class="text-input" placeholder="Nhập mật khẩu mới...">
+                        </div>
+
+                        <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:32px;">
+                            <button type="submit" class="btn btn-primary">Lưu cấu hình hệ thống</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- SMTP Server Config Card -->
+                <div class="settings-card">
+                    <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 24px;">Cấu hình Máy chủ SMTP gửi Mail</h2>
+                    <form id="smtp-settings-form">
+                        <div class="settings-group">
+                            <label for="setting-smtp-host" class="settings-label">Địa chỉ SMTP Host</label>
+                            <input type="text" id="setting-smtp-host" class="text-input" placeholder="e.g. smtp.gmail.com">
+                        </div>
+                        <div class="settings-group" style="padding-top: 12px;">
+                            <label for="setting-smtp-port" class="settings-label">Cổng SMTP Port</label>
+                            <input type="number" id="setting-smtp-port" class="text-input" placeholder="587" value="587">
+                        </div>
+                        <div class="settings-group" style="padding-top: 12px;">
+                            <label for="setting-smtp-user" class="settings-label">Tài khoản SMTP User</label>
+                            <input type="text" id="setting-smtp-user" class="text-input" placeholder="user@gmail.com">
+                        </div>
+                        <div class="settings-group" style="padding-top: 12px;">
+                            <label for="setting-smtp-pass" class="settings-label">Mật khẩu SMTP Password / App Password</label>
+                            <input type="password" id="setting-smtp-pass" class="text-input" placeholder="Mật khẩu SMTP mới...">
+                        </div>
+                        <div class="settings-group" style="display: flex; align-items: center; justify-content: space-between; padding-top: 16px;">
+                            <div>
+                                <label for="setting-smtp-secure" class="settings-label" style="margin-bottom: 4px;">Kết nối bảo mật (SSL/TLS)</label>
+                                <span style="font-size:12px; color: var(--text-secondary);">Bật SSL/TLS (Cổng 465). Tắt để dùng STARTTLS (Cổng 587)</span>
+                            </div>
+                            <input type="checkbox" id="setting-smtp-secure" style="width: 20px; height: 20px; cursor: pointer;">
+                        </div>
+                        <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:32px;">
+                            <button type="submit" class="btn btn-primary">Lưu SMTP</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- Detailed Task View Modal -->
+    <div class="modal-overlay" id="detail-modal">
+        <div class="modal-container" id="modal-container-box">
+            <header class="modal-header">
+                <h2>Công việc #<span id="modal-stt"></span></h2>
+                <div style="display: flex; gap: 8px; align-items: center; margin-right: 12px;">
+                    <button class="btn btn-secondary read-mode-only" id="btn-edit-task" title="Chỉnh sửa công việc" style="height: 32px; padding: 0 12px; font-size: 13px;">
+                        <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i>
+                        <span>Chỉnh sửa</span>
+                    </button>
+                    <button class="btn btn-secondary read-mode-only" id="btn-delete-task" title="Xóa/Hủy bỏ công việc này khỏi danh sách" style="height: 32px; padding: 0 12px; font-size: 13px; color: var(--status-failed); border-color: rgba(239, 68, 68, 0.4);">
+                        <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+                        <span>Hủy bỏ công việc</span>
+                    </button>
+                    <button class="btn btn-primary edit-mode-only" id="btn-save-task" style="height: 32px; padding: 0 16px; font-size: 13px;">Lưu lại</button>
+                    <button class="btn btn-secondary edit-mode-only" id="btn-cancel-edit" style="height: 32px; padding: 0 16px; font-size: 13px;">Quay lại</button>
+                </div>
+                <button class="modal-close" aria-label="Close modal">&times;</button>
+            </header>
+            <main class="modal-body">
+                
+                <div class="detail-section">
+                    <div class="detail-label">Tên Nhiệm vụ / Dự án</div>
+                    <div class="detail-value read-mode-only" id="modal-task-name" style="font-size: 16px; font-weight: 700; color: var(--primary);">...</div>
+                    <input type="text" id="modal-input-task-name" class="modal-input edit-mode-only" style="font-size: 15px; font-weight: 700;">
+                </div>
+
+                <div class="detail-meta-grid">
+                    <div class="detail-section">
+                        <div class="detail-label">Trạng thái thực hiện</div>
+                        <div class="read-mode-only"><span id="modal-status" class="badge">...</span></div>
+                        <select id="modal-input-status" class="modal-input edit-mode-only">
+                            <option value="Đang thực hiện">Đang thực hiện</option>
+                            <option value="Hoàn thành">Hoàn thành</option>
+                            <option value="Quá hạn">Quá hạn</option>
+                        </select>
+                    </div>
+                    <div class="detail-section">
+                        <div class="detail-label">Mức độ ưu tiên</div>
+                        <div class="read-mode-only"><span id="modal-priority" class="badge">...</span></div>
+                        <select id="modal-input-priority" class="modal-input edit-mode-only">
+                            <option value="Khẩn">Khẩn</option>
+                            <option value="Thường">Thường</option>
+                        </select>
+                    </div>
+                    <div class="detail-section">
+                        <div class="detail-label">Ngày giao việc</div>
+                        <div class="detail-value read-mode-only" id="modal-start-date">...</div>
+                        <input type="date" id="modal-input-start-date" class="modal-input edit-mode-only">
+                    </div>
+                    <div class="detail-section">
+                        <div class="detail-label">Ngày hết hạn</div>
+                        <div class="detail-value read-mode-only" id="modal-due-date" style="font-weight:600;">...</div>
+                        <input type="date" id="modal-input-due-date" class="modal-input edit-mode-only">
+                    </div>
+                    <div class="detail-section">
+                        <div class="detail-label">Người chủ trì</div>
+                        <div class="detail-value read-mode-only" id="modal-lead">...</div>
+                        <input type="text" id="modal-input-lead" class="modal-input edit-mode-only" placeholder="Tên người chủ trì...">
+                    </div>
+                </div>
+
+                <div class="detail-section" style="margin-top: 10px;">
+                    <div class="detail-label">Người phối hợp thực hiện</div>
+                    <div class="read-mode-only" id="modal-collaborators-list" style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px;"></div>
+                    <div class="edit-mode-only" style="display: flex; flex-direction: column; gap: 8px;">
+                        <div id="modal-input-collaborators-tags" style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 38px; padding: 6px; border: 1px solid var(--border-color); border-radius: 10px; background-color: var(--bg-card);"></div>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" id="modal-input-collab-add" class="modal-input" style="flex: 1;" placeholder="Nhập tên người phối hợp...">
+                            <button class="btn btn-secondary" id="btn-add-collab" style="height: 42px; width: 42px; padding: 0; display: flex; align-items: center; justify-content: center;" type="button">
+                                <i data-lucide="plus" style="width: 16px; height: 16px;"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-label">Trích yếu nội dung công việc</div>
+                    <div class="detail-value-box read-mode-only" id="modal-desc">...</div>
+                    <textarea id="modal-input-desc" class="modal-textarea edit-mode-only" placeholder="Mô tả chi tiết nội dung công việc..."></textarea>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-label">Chỉ đạo & Ghi chú từ lãnh đạo</div>
+                    <div class="detail-value-box read-mode-only" id="modal-notes" style="border-left: 4px solid var(--accent); background-color: rgba(99, 102, 241, 0.05);">...</div>
+                    <textarea id="modal-input-notes" class="modal-textarea edit-mode-only" placeholder="Chỉ đạo ghi chú của ban giám đốc/trưởng phòng..."></textarea>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div class="modal-overlay" id="login-modal">
+        <div class="modal-container" style="max-width: 400px; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-lg);">
+            <header class="modal-header">
+                <h2>Đăng nhập Quản trị</h2>
+                <button class="modal-close" id="btn-close-login" aria-label="Close login modal">&times;</button>
+            </header>
+            <main class="modal-body" style="padding: 24px;">
+                <form id="admin-login-form" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div class="detail-section">
+                        <div class="detail-label">Mật khẩu hệ thống</div>
+                        <input type="password" id="login-password-input" class="modal-input" placeholder="Nhập mật khẩu quản trị viên..." required style="height: 42px;">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; font-weight: 700; margin-top: 8px;">Xác nhận Đăng nhập</button>
+                </form>
+            </main>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="app.js?v=3.0"></script>
+</body>
+</html>
